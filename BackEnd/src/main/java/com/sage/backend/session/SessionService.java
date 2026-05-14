@@ -137,7 +137,11 @@ public class SessionService {
             TaskDetailResponse taskDetail = taskService.getTask(currentTask.getTaskId(), userId);
             response.setCurrentTaskSummary(buildCurrentTaskSummary(taskDetail));
             response.setProgressProjection(buildProgressProjection(taskDetail));
-            response.setWaitingProjection(buildWaitingProjection(taskDetail));
+            WaitingForUserProjectionDto waitingProjection = buildWaitingProjection(taskDetail);
+            response.setWaitingProjection(waitingProjection);
+            if (TaskStatus.WAITING_USER.name().equals(taskDetail.getState()) && waitingProjection != null) {
+                response.setCurrentRequiredUserAction(toCurrentRequiredUserAction(waitingProjection));
+            }
             if (taskDetail.getLatestResultBundleId() != null || "READY_RESULT".equals(session.getStatus())) {
                 TaskResultResponse taskResult = taskService.getTaskResult(currentTask.getTaskId(), userId);
                 response.setLatestResultSummary(buildLatestResultSummary(taskResult));
@@ -357,9 +361,22 @@ public class SessionService {
             return null;
         }
         WaitingForUserProjectionDto root = objectMapper.convertValue(taskDetail.getWaitingContext(), WaitingForUserProjectionDto.class);
-        root.setWhyBlocked(taskDetail.getWaitingContext().getWaitingReasonType());
-        root.setUserFacingPhrasing("The system is blocked on additional input before governed execution can continue.");
+        root.setWhyBlocked(firstNonBlank(
+                taskDetail.getRepairProposal() == null ? null : taskDetail.getRepairProposal().getFailureMessage(),
+                taskDetail.getRepairProposal() == null ? null : taskDetail.getRepairProposal().getFailureCode(),
+                taskDetail.getWaitingContext().getWaitingReasonType()
+        ));
+        root.setUserFacingPhrasing(firstNonBlank(
+                taskDetail.getRepairProposal() == null ? null : taskDetail.getRepairProposal().getUserFacingReason(),
+                taskDetail.getRepairProposal() == null ? null : taskDetail.getRepairProposal().getResumeHint(),
+                taskDetail.getWaitingContext().getResumeHint(),
+                describeWaitingContext(root)
+        ));
         return root;
+    }
+
+    private CurrentRequiredUserActionDto toCurrentRequiredUserAction(WaitingForUserProjectionDto waitingProjection) {
+        return objectMapper.convertValue(waitingProjection, CurrentRequiredUserActionDto.class);
     }
 
     private ResultConversationProjectionDto buildLatestResultSummary(TaskResultResponse taskResult) {
@@ -444,6 +461,38 @@ public class SessionService {
             case "CANCELLED" -> "No further milestones";
             default -> "Further governed progression";
         };
+    }
+
+    private String describeWaitingContext(WaitingForUserProjectionDto waitingProjection) {
+        int missingSlotCount = waitingProjection.getMissingSlots() == null ? 0 : waitingProjection.getMissingSlots().size();
+        int invalidBindingCount = waitingProjection.getInvalidBindings() == null ? 0 : waitingProjection.getInvalidBindings().size();
+        int requiredActionCount = waitingProjection.getRequiredUserActions() == null ? 0 : waitingProjection.getRequiredUserActions().size();
+        if (missingSlotCount > 0) {
+            return "Provide " + missingSlotCount + " missing input" + pluralSuffix(missingSlotCount) + " before resuming.";
+        }
+        if (invalidBindingCount > 0) {
+            return "Review " + invalidBindingCount + " invalid binding" + pluralSuffix(invalidBindingCount) + " before resuming.";
+        }
+        if (requiredActionCount > 0) {
+            return "Complete " + requiredActionCount + " required action" + pluralSuffix(requiredActionCount) + " before resuming.";
+        }
+        return "The system is blocked on additional input before governed execution can continue.";
+    }
+
+    private String pluralSuffix(int count) {
+        return count == 1 ? "" : "s";
+    }
+
+    private String firstNonBlank(String... values) {
+        if (values == null) {
+            return null;
+        }
+        for (String value : values) {
+            if (value != null && !value.isBlank()) {
+                return value;
+            }
+        }
+        return null;
     }
 
     private Map<String, Object> readMap(String sourceJson) {

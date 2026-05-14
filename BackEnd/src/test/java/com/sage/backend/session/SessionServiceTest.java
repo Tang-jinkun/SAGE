@@ -85,6 +85,8 @@ class SessionServiceTest {
         assertEquals("WAITING_USER", response.getCurrentTaskSummary().getTaskState());
         assertEquals("MISSING_INPUT", response.getCurrentRequiredUserAction().getWaitingReasonType());
         assertEquals("MISSING_INPUT", response.getWaitingProjection().getWhyBlocked());
+        assertEquals("Upload a precipitation raster that covers the requested basin.", response.getWaitingProjection().getUserFacingPhrasing());
+        assertEquals("Upload a precipitation raster that covers the requested basin.", response.getCurrentRequiredUserAction().getUserFacingPhrasing());
         assertEquals("User clarification or upload", response.getProgressProjection().getEstimatedNextMilestone());
         assertNull(response.getLatestResultSummary());
     }
@@ -375,6 +377,11 @@ class SessionServiceTest {
         waitingContext.setResumeHint("Upload precipitation before resuming.");
         waitingContext.setCanResume(false);
         response.setWaitingContext(waitingContext);
+        TaskDetailResponse.RepairProposal repairProposal = new TaskDetailResponse.RepairProposal();
+        repairProposal.setAvailable(true);
+        repairProposal.setUserFacingReason("Upload a precipitation raster that covers the requested basin.");
+        repairProposal.setResumeHint("Upload precipitation before resuming.");
+        response.setRepairProposal(repairProposal);
         return response;
     }
 

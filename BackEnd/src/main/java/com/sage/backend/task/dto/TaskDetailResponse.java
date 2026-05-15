@@ -1616,8 +1616,13 @@ public class TaskDetailResponse {
         @JsonProperty("slot_name")
         private String slotName;
 
+        @JsonProperty("role_name")
+        private String roleName;
+
         @JsonProperty("expected_type")
         private String expectedType;
+
+        private String reason;
 
         private Boolean required;
 
@@ -1629,12 +1634,28 @@ public class TaskDetailResponse {
             this.slotName = slotName;
         }
 
+        public String getRoleName() {
+            return roleName;
+        }
+
+        public void setRoleName(String roleName) {
+            this.roleName = roleName;
+        }
+
         public String getExpectedType() {
             return expectedType;
         }
 
         public void setExpectedType(String expectedType) {
             this.expectedType = expectedType;
+        }
+
+        public String getReason() {
+            return reason;
+        }
+
+        public void setReason(String reason) {
+            this.reason = reason;
         }
 
         public Boolean getRequired() {
@@ -1652,7 +1673,12 @@ public class TaskDetailResponse {
 
         private String key;
 
+        @JsonProperty("slot_name")
+        private String slotName;
+
         private String label;
+
+        private String reason;
 
         private Boolean required;
 
@@ -1672,12 +1698,28 @@ public class TaskDetailResponse {
             this.key = key;
         }
 
+        public String getSlotName() {
+            return slotName;
+        }
+
+        public void setSlotName(String slotName) {
+            this.slotName = slotName;
+        }
+
         public String getLabel() {
             return label;
         }
 
         public void setLabel(String label) {
             this.label = label;
+        }
+
+        public String getReason() {
+            return reason;
+        }
+
+        public void setReason(String reason) {
+            this.reason = reason;
         }
 
         public Boolean getRequired() {

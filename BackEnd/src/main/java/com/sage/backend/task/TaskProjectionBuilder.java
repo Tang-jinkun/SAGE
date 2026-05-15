@@ -887,7 +887,9 @@ final class TaskProjectionBuilder {
             }
             TaskDetailResponse.MissingSlot missingSlot = new TaskDetailResponse.MissingSlot();
             missingSlot.setSlotName(item.path("slot_name").asText(null));
+            missingSlot.setRoleName(item.path("role_name").asText(null));
             missingSlot.setExpectedType(item.path("expected_type").asText(null));
+            missingSlot.setReason(item.path("reason").asText(null));
             missingSlot.setRequired(item.path("required").isBoolean() ? item.path("required").asBoolean() : null);
             values.add(missingSlot);
         }
@@ -906,7 +908,9 @@ final class TaskProjectionBuilder {
             TaskDetailResponse.RequiredUserAction action = new TaskDetailResponse.RequiredUserAction();
             action.setActionType(item.path("action_type").asText(null));
             action.setKey(item.path("key").asText(null));
+            action.setSlotName(item.path("slot_name").asText(null));
             action.setLabel(item.path("label").asText(null));
+            action.setReason(item.path("reason").asText(null));
             action.setRequired(item.path("required").isBoolean() ? item.path("required").asBoolean() : null);
             values.add(action);
         }

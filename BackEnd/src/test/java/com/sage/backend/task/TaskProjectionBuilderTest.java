@@ -477,11 +477,11 @@ class TaskProjectionBuilderTest {
                 {
                   "waiting_reason_type": "MISSING_INPUT",
                   "missing_slots": [
-                    {"slot_name": "precipitation", "expected_type": "file", "required": true}
+                    {"slot_name": "precipitation", "role_name": "precipitation", "expected_type": "file", "reason": "Required raster is missing.", "required": true}
                   ],
                   "invalid_bindings": ["eto"],
                   "required_user_actions": [
-                    {"action_type": "upload", "key": "upload_precipitation", "label": "Upload precipitation", "required": true}
+                    {"action_type": "upload", "key": "upload_precipitation", "slot_name": "precipitation", "label": "Upload precipitation", "reason": "Attach a precipitation raster.", "required": true}
                   ],
                   "catalog_summary": {
                     "catalog_asset_count": 1,
@@ -501,13 +501,17 @@ class TaskProjectionBuilderTest {
         assertEquals("MISSING_INPUT", summary.getWaitingReasonType());
         assertEquals(1, summary.getMissingSlots().size());
         assertEquals("precipitation", summary.getMissingSlots().get(0).getSlotName());
+        assertEquals("precipitation", summary.getMissingSlots().get(0).getRoleName());
         assertEquals("file", summary.getMissingSlots().get(0).getExpectedType());
+        assertEquals("Required raster is missing.", summary.getMissingSlots().get(0).getReason());
         assertEquals(true, summary.getMissingSlots().get(0).getRequired());
         assertEquals(List.of("eto"), summary.getInvalidBindings());
         assertEquals(1, summary.getRequiredUserActions().size());
         assertEquals("upload", summary.getRequiredUserActions().get(0).getActionType());
         assertEquals("upload_precipitation", summary.getRequiredUserActions().get(0).getKey());
+        assertEquals("precipitation", summary.getRequiredUserActions().get(0).getSlotName());
         assertEquals("Upload precipitation", summary.getRequiredUserActions().get(0).getLabel());
+        assertEquals("Attach a precipitation raster.", summary.getRequiredUserActions().get(0).getReason());
         assertEquals(true, summary.getRequiredUserActions().get(0).getRequired());
         assertEquals(1, summary.getCatalogSummary().get("catalog_asset_count"));
         assertEquals(0, summary.getCatalogSummary().get("catalog_ready_asset_count"));

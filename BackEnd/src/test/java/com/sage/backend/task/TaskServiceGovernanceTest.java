@@ -914,6 +914,13 @@ class TaskServiceGovernanceTest {
         jobRecord.setJobState(JobState.SUCCEEDED.name());
         jobRecord.setDockerRuntimeEvidenceJson("""
                 {
+                  "container_name": "sage-runtime-job-legacy",
+                  "image": "sage-pass1:latest",
+                  "provider_key": "invest-local",
+                  "runtime_profile": "docker-invest-real",
+                  "case_id": "annual_water_yield_gura",
+                  "case_descriptor_version": "case_descriptor_v1",
+                  "promotion_status": "PROMOTED",
                   "input_bindings": [
                     {
                       "role_name": "precipitation",
@@ -947,6 +954,14 @@ class TaskServiceGovernanceTest {
         assertEquals("NO_ACTION", response.getContractConsistency().get("migration_hint"));
         assertEquals("result_contract_governance", response.getContractGovernance().getScope());
         assertEquals("COMPATIBLE", response.getContractGovernance().getConsistency().getCompatibilityCode());
+        assertEquals("sage-runtime-job-legacy", response.getDockerRuntimeEvidence().getContainerName());
+        assertEquals("sage-pass1:latest", response.getDockerRuntimeEvidence().getImage());
+        assertEquals("invest-local", response.getDockerRuntimeEvidence().getProviderKey());
+        assertEquals("docker-invest-real", response.getDockerRuntimeEvidence().getRuntimeProfile());
+        assertEquals("annual_water_yield_gura", response.getDockerRuntimeEvidence().getCaseId());
+        assertEquals("case_descriptor_v1", response.getDockerRuntimeEvidence().getCaseDescriptorVersion());
+        assertEquals("PROMOTED", response.getDockerRuntimeEvidence().getPromotionStatus());
+        assertEquals("annual_water_yield_gura", response.getCaseId());
     }
 
     @Test

@@ -648,8 +648,10 @@ class TaskProjectionBuilderTest {
                   "provider_key": "invest-local",
                   "runtime_profile": "docker-local",
                   "case_id": "wy_case_a",
+                  "case_descriptor_version": "case_descriptor_v1",
                   "contract_mode": "real_case_prep_v1",
                   "runtime_mode": "deterministic_stub",
+                  "promotion_status": "PROMOTED",
                   "input_bindings": [
                     {
                       "role_name": "precipitation",
@@ -672,8 +674,10 @@ class TaskProjectionBuilderTest {
         assertEquals("invest-local", summary.getProviderKey());
         assertEquals("docker-local", summary.getRuntimeProfile());
         assertEquals("wy_case_a", summary.getCaseId());
+        assertEquals("case_descriptor_v1", summary.getCaseDescriptorVersion());
         assertEquals("real_case_prep_v1", summary.getContractMode());
         assertEquals("deterministic_stub", summary.getRuntimeMode());
+        assertEquals("PROMOTED", summary.getPromotionStatus());
         assertEquals(1, summary.getInputBindings().size());
         assertEquals("precipitation", summary.getInputBindings().get(0).getRoleName());
     }

@@ -85,6 +85,12 @@ class SessionServiceTest {
         assertEquals("WAITING_USER", response.getCurrentTaskSummary().getTaskState());
         assertEquals("MISSING_INPUT", response.getCurrentRequiredUserAction().getWaitingReasonType());
         assertEquals("MISSING_INPUT", response.getWaitingProjection().getWhyBlocked());
+        assertEquals("Upload a precipitation raster that covers the requested basin.", response.getWaitingProjection().getUserFacingPhrasing());
+        assertEquals("Upload a precipitation raster that covers the requested basin.", response.getCurrentRequiredUserAction().getUserFacingPhrasing());
+        assertEquals("precipitation", response.getWaitingProjection().getMissingSlots().get(0).getRoleName());
+        assertEquals("Required raster is missing.", response.getWaitingProjection().getMissingSlots().get(0).getReason());
+        assertEquals("precipitation", response.getWaitingProjection().getRequiredUserActions().get(0).getSlotName());
+        assertEquals("Attach a precipitation raster.", response.getWaitingProjection().getRequiredUserActions().get(0).getReason());
         assertEquals("User clarification or upload", response.getProgressProjection().getEstimatedNextMilestone());
         assertNull(response.getLatestResultSummary());
     }
@@ -363,18 +369,27 @@ class SessionServiceTest {
         waitingContext.setWaitingReasonType("MISSING_INPUT");
         TaskDetailResponse.MissingSlot missingSlot = new TaskDetailResponse.MissingSlot();
         missingSlot.setSlotName("precipitation");
+        missingSlot.setRoleName("precipitation");
         missingSlot.setExpectedType("raster");
+        missingSlot.setReason("Required raster is missing.");
         missingSlot.setRequired(true);
         waitingContext.setMissingSlots(List.of(missingSlot));
         TaskDetailResponse.RequiredUserAction userAction = new TaskDetailResponse.RequiredUserAction();
         userAction.setActionType("upload");
         userAction.setKey("upload_precipitation");
+        userAction.setSlotName("precipitation");
         userAction.setLabel("Upload precipitation");
+        userAction.setReason("Attach a precipitation raster.");
         userAction.setRequired(true);
         waitingContext.setRequiredUserActions(List.of(userAction));
         waitingContext.setResumeHint("Upload precipitation before resuming.");
         waitingContext.setCanResume(false);
         response.setWaitingContext(waitingContext);
+        TaskDetailResponse.RepairProposal repairProposal = new TaskDetailResponse.RepairProposal();
+        repairProposal.setAvailable(true);
+        repairProposal.setUserFacingReason("Upload a precipitation raster that covers the requested basin.");
+        repairProposal.setResumeHint("Upload precipitation before resuming.");
+        response.setRepairProposal(repairProposal);
         return response;
     }
 

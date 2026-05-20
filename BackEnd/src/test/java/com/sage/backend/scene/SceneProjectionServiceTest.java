@@ -5,22 +5,34 @@ import com.sage.backend.model.TaskState;
 import com.sage.backend.model.TaskStatus;
 import com.sage.backend.scene.dto.SceneDetailDTO;
 import com.sage.backend.scene.dto.SceneListResponse;
+import com.sage.backend.scene.dto.PostSceneSessionMessageRequest;
+import com.sage.backend.scene.dto.PostSceneSessionMessageResponse;
+import com.sage.backend.scene.dto.SessionMessagesResponseDTO;
 import com.sage.backend.session.SessionService;
 import com.sage.backend.session.dto.AnalysisSessionResponse;
+import com.sage.backend.session.dto.PostSessionMessageRequest;
+import com.sage.backend.session.dto.SessionMessageDto;
+import com.sage.backend.session.dto.SessionMessagesResponse;
 import com.sage.backend.task.TaskService;
 import com.sage.backend.task.dto.CorruptionStateView;
 import com.sage.backend.task.dto.TaskAuditResponse;
 import com.sage.backend.task.dto.TaskDetailResponse;
 import com.sage.backend.task.dto.TaskEventsResponse;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class SceneProjectionServiceTest {
@@ -37,6 +49,7 @@ class SceneProjectionServiceTest {
         SceneListResponse response = harness.service.getScenes(42L, null, null, 50);
 
         assertEquals("WAITING_USER", response.getItems().get(0).getSceneStatus());
+        assertNull(response.getItems().get(0).getSceneName());
         assertTrue(response.getItems().get(0).getNeedsAttention());
         assertEquals("WAITING_USER", response.getItems().get(0).getBlockingSummary().getBlockingType());
     }
@@ -95,6 +108,7 @@ class SceneProjectionServiceTest {
         SceneDetailDTO response = harness.service.getScene(42L, "scene-failed");
 
         assertEquals("FAILED", response.getSceneStatus());
+        assertNull(response.getSceneName());
         assertTrue("FAILED_RECOVERABLE".equals(response.getBlockingSummary().getBlockingType()) || "FAILED_FATAL".equals(response.getBlockingSummary().getBlockingType()));
         assertEquals("governance", response.getActionRecommendation().getRecommendedEntry());
     }
@@ -132,6 +146,91 @@ class SceneProjectionServiceTest {
         assertFalse(response.getItems().get(0).getNeedsAttention());
     }
 
+    @Test
+    void getSceneSessionMessagesResolvesCurrentSessionAndMapsTimelineFields() {
+        Harness harness = new Harness();
+        SceneProjectionContext context = context("scene-messages", session("sess-current", "scene-messages", "WAITING_USER", "task-wait"), task("task-wait", "sess-current", TaskStatus.WAITING_USER.name(), null));
+        SessionMessagesResponse messages = sessionMessages(
+                "sess-current",
+                sessionMessage(
+                        "msg-wait",
+                        "sess-current",
+                        "assistant",
+                        "waiting_notice",
+                        "task-wait",
+                        null,
+                        Map.of(
+                                "user_facing_phrasing", "Upload the required input before continuing.",
+                                "waiting_reason_type", "MISSING_REQUIRED_INPUT"
+                        )
+                )
+        );
+
+        when(harness.queryService.loadSceneContext(42L, "scene-messages")).thenReturn(context);
+        when(harness.sessionService.getMessages(42L, "sess-current")).thenReturn(messages);
+
+        SessionMessagesResponseDTO response = harness.service.getSceneSessionMessages(42L, "scene-messages");
+
+        assertEquals("sess-current", response.getSessionId());
+        assertEquals(2, response.getItems().size());
+        assertEquals("msg-wait__waiting_user", response.getItems().get(0).getMessageId());
+        assertEquals("waiting_notice", response.getItems().get(0).getMessageType());
+        assertEquals("main_conversation", response.getItems().get(0).getSurface());
+        assertEquals("task-wait", response.getItems().get(0).getRelatedTaskId());
+        assertEquals("MISSING_REQUIRED_INPUT", response.getItems().get(0).getRelatedWaitingReasonType());
+        assertEquals("Upload the required input before continuing.", response.getItems().get(0).getContent().get("text"));
+        assertEquals("developer_trace", response.getItems().get(1).getSurface());
+        verify(harness.sessionService).getMessages(42L, "sess-current");
+    }
+
+    @Test
+    void postSceneSessionMessageDelegatesToResolvedCurrentSessionAndReturnsAcceptedMessage() {
+        Harness harness = new Harness();
+        SceneProjectionContext context = context("scene-post", session("sess-post", "scene-post", "RUNNING", "task-post"), task("task-post", "sess-post", TaskStatus.RUNNING.name(), null));
+        PostSceneSessionMessageRequest request = new PostSceneSessionMessageRequest();
+        request.setContent("Use the uploaded file and continue.");
+        request.setClientRequestId("client-123");
+        request.setAttachmentIds(List.of("att-1"));
+        request.setSlotOverrides(Map.of("portfolio_snapshot", "att-1"));
+        request.setArgsOverrides(Map.of("region_scope", "delta"));
+        AnalysisSessionResponse updatedSession = sessionResponse("sess-post", "scene-post", "RUNNING", "task-post");
+        SessionMessagesResponse updatedMessages = sessionMessages(
+                "sess-post",
+                sessionMessage(
+                        "msg-user",
+                        "sess-post",
+                        "user",
+                        "user_reply",
+                        "task-post",
+                        null,
+                        Map.of(
+                                "text", "Use the uploaded file and continue.",
+                                "client_request_id", "client-123"
+                        )
+                )
+        );
+
+        when(harness.queryService.loadSceneContext(42L, "scene-post")).thenReturn(context);
+        when(harness.sessionService.postMessage(eq(42L), eq("sess-post"), any(PostSessionMessageRequest.class)))
+                .thenReturn(updatedSession);
+        when(harness.sessionService.getMessages(42L, "sess-post")).thenReturn(updatedMessages);
+
+        PostSceneSessionMessageResponse response = harness.service.postSceneSessionMessage(42L, "scene-post", request);
+
+        ArgumentCaptor<PostSessionMessageRequest> delegateCaptor = ArgumentCaptor.forClass(PostSessionMessageRequest.class);
+        verify(harness.sessionService).postMessage(eq(42L), eq("sess-post"), delegateCaptor.capture());
+        assertEquals("Use the uploaded file and continue.", delegateCaptor.getValue().getContent());
+        assertEquals("client-123", delegateCaptor.getValue().getClientRequestId());
+        assertEquals(List.of("att-1"), delegateCaptor.getValue().getAttachmentIds());
+        assertEquals(Map.of("portfolio_snapshot", "att-1"), delegateCaptor.getValue().getSlotOverrides());
+        assertEquals(Map.of("region_scope", "delta"), delegateCaptor.getValue().getArgsOverrides());
+        assertEquals("msg-user__follow_up", response.getAcceptedMessage().getMessageId());
+        assertEquals("user", response.getAcceptedMessage().getRole());
+        assertEquals("conversation", response.getAcceptedMessage().getMessageType());
+        assertEquals("task-post", response.getAcceptedMessage().getRelatedTaskId());
+        assertEquals("sess-post", response.getSession().getSessionId());
+    }
+
     private SceneProjectionContext context(String sceneId, AnalysisSession session, TaskState... tasks) {
         SceneProjectionContext context = new SceneProjectionContext();
         context.setSceneId(sceneId);
@@ -148,6 +247,7 @@ class SceneProjectionServiceTest {
         session.setSceneId(sceneId);
         session.setStatus(status);
         session.setCurrentTaskId(currentTaskId);
+        session.setTitle("Session title for " + sceneId);
         session.setUserGoal("Investigate " + sceneId);
         session.setCreatedAt(OffsetDateTime.parse("2026-04-10T00:00:00Z"));
         session.setUpdatedAt(OffsetDateTime.parse("2026-04-13T10:00:00Z"));
@@ -224,6 +324,26 @@ class SceneProjectionServiceTest {
         state.setReason("State checkpoint is inconsistent.");
         detail.setCorruptionState(state);
         return detail;
+    }
+
+    private SessionMessagesResponse sessionMessages(String sessionId, SessionMessageDto... items) {
+        SessionMessagesResponse response = new SessionMessagesResponse();
+        response.setSessionId(sessionId);
+        response.getItems().addAll(List.of(items));
+        return response;
+    }
+
+    private SessionMessageDto sessionMessage(String messageId, String sessionId, String role, String messageType, String taskId, String resultBundleId, Map<String, Object> content) {
+        SessionMessageDto message = new SessionMessageDto();
+        message.setMessageId(messageId);
+        message.setSessionId(sessionId);
+        message.setRole(role);
+        message.setMessageType(messageType);
+        message.setTaskId(taskId);
+        message.setResultBundleId(resultBundleId);
+        message.setContent(content);
+        message.setCreatedAt("2026-04-13T10:15:00Z");
+        return message;
     }
 
     private AnalysisSessionResponse sessionResponse(String sessionId, String sceneId, String status, String taskId) {

@@ -797,14 +797,9 @@ public class SceneProjectionService {
     }
 
     private String resolveSceneName(SceneProjectionContext context) {
-        if (context.getCurrentSession() != null && hasText(context.getCurrentSession().getTitle())) {
-            return context.getCurrentSession().getTitle();
-        }
-        return context.getSessions().stream()
-                .map(AnalysisSession::getTitle)
-                .filter(this::hasText)
-                .findFirst()
-                .orElse(null);
+        // v1.1 has no authoritative scene metadata source. Session title remains a
+        // frontend display fallback and must not be emitted as scene_name.
+        return null;
     }
 
     private String resolveCreatedAt(SceneProjectionContext context) {
